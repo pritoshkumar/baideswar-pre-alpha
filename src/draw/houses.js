@@ -72,10 +72,79 @@ function apron(W, G, P) { // contact shade along the walls, fading to nothing: i
 }
 function slab(G, a, b, c, d, z0, z1, col) { G.quad([...d, z0], [...c, z0], [...c, z1], [...d, z1], col, 2); G.quad([...a, z1], [...d, z1], [...c, z1], [...b, z1], col, 2); G.quad([...a, z0], [...b, z0], [...c, z0], [...d, z0], col, 2, [.6, .6, .6, .6]); G.quad([...a, z0], [...d, z0], [...d, z1], [...a, z1], col, 2); G.quad([...c, z0], [...b, z0], [...b, z1], [...c, z1], col, 2); }
 /** What the scene shows on a mapped outline: a house, or for the two roofs taken for Ramnath Temple a shrine on the same outline; two roofs on the island get a provisional likeness (src/draw/island_shrine.js). */
-export function buildOne(W, n, by) { const s = shrineOf(W.buildings[n]), i = s ? null : islandOf(W.buildings[n]); if (!s && !i) return buildHouse(W, n, by); const p = housePlan(W, n); apron(W, (by.verge ||= new Geo()).on('earth'), p.P); if (i) buildIsland(p, i, by, Geo); else buildShrine(p, s, by, Geo); }
+export function buildOne(W, n, by) { const s = shrineOf(W.buildings[n]), i = s ? null : islandOf(W.buildings[n]); const mapped = W.buildings[n][0] === '7MG799CJ+G2CP';
+  if (mapped !== (n === 4859)) throw Error('G2CP selector drift');
+  if (mapped) {
+    const p = housePlan(W, n);
+    if (s !== null || i !== null || p.t !== 'plain' || p.holes.length || p.porch !== null || p.top + .12 !== 48.81) throw Error('G2CP role drift');
+    apron(W, (by.verge ||= new Geo()).on('earth'), p.P);
+    return lowG2CP(p, by);
+  }
+  if (!s && !i) return buildHouse(W, n, by); const p = housePlan(W, n); apron(W, (by.verge ||= new Geo()).on('earth'), p.P); if (i) buildIsland(p, i, by, Geo); else buildShrine(p, s, by, Geo); }
 export function makeHouses(W, M) {
   const S = 240, ch = new Map(); W.buildings.forEach((b, n) => { const k = Math.floor(b[2][0] / S) + ',' + Math.floor(b[2][1] / S); if (!ch.has(k)) ch.set(k, []); ch.get(k).push(n); });
   return [...ch.values()].map(list => () => { // one mesh per block; roofs are given their underside so that everything can be single-sided
     const by = {}; for (const n of list) buildOne(W, n, by); const all = new Geo(), out = []; for (const [k, g] of Object.entries(by)) if (k !== 'verge' && k !== 'porch_craft' && g.count) all.add(['tile', 'thatch', 'sheet'].includes(k) ? g.back(0, 0) : g);
     for (const [g, mat, name] of [[all, M.solid, 'houses'], [by.verge, M.verge, 'house apron'], ...(by.porch_craft?.count ? [[by.porch_craft, M.solid, 'porch craft']] : [])]) { const m = new T.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = name === 'houses'; m.name = name; m.userData.far = name === 'houses' ? 3000 : name === 'porch craft' ? 180 : 260; m.userData.houses = list; if (name !== 'houses') m.renderOrder = 3; out.push(m); } return out; });
 }
+
+// Anonymous illustrative form only. No identification or access implied.
+function lowG2CP(p, by) {
+  const corners = [[.16,1580.72],[4.83,1580.94],[4.43,1589.45],[-.26,1589.21]];
+  if (JSON.stringify(p.P) !== JSON.stringify(corners) || p.h0 !== 44.46 ||
+      p.fl !== 45.71 + .28 || p.top !== p.fl + 2.7 || p.porch)
+    throw Error('G2CP modeled envelope drift');
+  const g = (by.plaster ||= new Geo()).on('plaster', .18);
+  const lime = rgb(0xf4f0e4), lip = rgb(0xfffcf2), shade = rgb(0xcac0aa), foot = rgb(0xc6bca9);
+  const ring = (inset, z) => p.P.map(([x,y], i) => {
+    const a = p.P[(i+1)%4], b = p.P[(i+3)%4];
+    const u = inset / Math.hypot(a[0]-x,a[1]-y), v = inset / Math.hypot(b[0]-x,b[1]-y);
+    return [x+u*(a[0]-x)+v*(b[0]-x),y+u*(a[1]-y)+v*(b[1]-y),z];
+  });
+  let prev = ring(0,p.h0);
+  g.quad(prev[3],prev[2],prev[1],prev[0],foot,2);
+  // Raked base, recessed waist, shallow vertical relief and a continuous cornice.
+  function course(d,h,col,flutes=false) {
+    const next = ring(d,p.fl+h);
+    for (let i=0;i<4;i++) {
+      const j=(i+1)%4, a=prev[i], b=prev[j], c=next[j], e=next[i];
+      if (!flutes) { g.quad(a,b,c,e,col,2); continue; }
+      const n=i%2?7:5, dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy);
+      const row=z=>{
+        const points=[];
+        for(let k=0;k<n;k++) for(const [t,r] of [[.09,0],[.14,.075],[.86,.075],[.91,0]]) {
+          const f=(k+t)/n;
+          points.push([a[0]+dx*f-dy*r/L,a[1]+dy*f+dx*r/L,z]);
+        }
+        return points;
+      };
+      const lo=row(a[2]+.095), hi=row(e[2]-.095);
+      // Two fans on the recessed panels' lower and upper returns.
+      const panel=(z,isTop)=>{
+        const l=isTop?e:a, r=isTop?c:b;
+        const tri=(x,y,w)=>isTop?g.tri(w,y,x,col,2):g.tri(x,y,w,col,2);
+        tri(l,r,z.at(-1));
+        for(let k=z.length-1;k>0;k--)tri(l,z[k],z[k-1]);
+      };
+      panel(lo,false); panel(hi,true);
+      g.quad(a,lo[0],hi[0],e,lip,2);
+      for(let k=1;k<lo.length;k++)g.quad(lo[k-1],lo[k],hi[k],hi[k-1],k%4===2?col:lip,2);
+      g.quad(lo.at(-1),b,c,hi.at(-1),lip,2);
+    }
+    prev=next;
+  }
+  course(0,.10,foot); course(.075,.18,lime); course(.075,.24,shade);
+  course(.035,.27,lip); course(.035,.33,lip); course(.15,.41,lime);
+  course(.15,1.31,lime,true); course(.105,1.36,shade); course(.105,1.43,lip);
+  course(.165,1.49,lime);
+  // Four receding pidha courses. No borrowed donor, openings or projecting eaves.
+  for(let k=0;k<4;k++){
+    const h=1.49+.28*k, d=.035+.42*k;
+    course(d,h+.04,shade); course(d,h+.12,lip);
+    course(d+.40,h+.25,lime); course(d+.40,h+.28,shade);
+  }
+  course(1.67,2.66,lip); course(1.67,2.72,lime); course(1.82,2.78,lime);
+  course(1.82,p.top+.12-p.fl,lip);
+  g.quad(...prev,lip,2);
+}
+
