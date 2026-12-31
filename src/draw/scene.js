@@ -11,7 +11,7 @@ function daylight(scene, J, size) { const sun = new T.DirectionalLight(0xffffff,
 export function buildScene(W, P, quality = 'high') {
   const scene = new T.Scene(), X = makeTextures(W.assets), M = makeMaterials(X), Q = QUALITY[quality], J = X.sky, SUN = new T.Vector3(...J.sunDir); M.fine.value = Q.detail; const dome = sky(X.base, J), sun = daylight(scene, J, Q.shadow); scene.add(dome);
   const land = makeTerrain(W, M.ground, scene), water = makeWater(W, M.water); scene.add(water, makeFar(W, M.ground)); const culled = [], solid = [], keep = l => l.forEach(o => { scene.add(o); culled.push(o); if (o.castShadow) solid.push(o); });
-  keep(makeRoads(W, M)); keep(makeBridgeMeshes(W, P, M)); makeTemples(W, P, M).forEach(o => scene.add(o)); makeGopinatha(W, P, M).forEach(o => scene.add(o)); if (P.plants.props.length) culled.push(...makeProps(W, P, M, scene)); const plants = makePlantLayer(P, M, scene, W.assets, Q), grass = makeGrass(W, P, M, scene, Q), things = makeVillage(W, M, scene, Q), life = makeLife(W, P), figures = makeFigures(W, M, scene, Q), jobs = makeHouses(W, M);
+  if(P.durgaFence)addDurgaFence(P.durgaFence,M,scene); keep(makeRoads(W, M)); keep(makeBridgeMeshes(W, P, M)); makeTemples(W, P, M).forEach(o => scene.add(o)); makeGopinatha(W, P, M).forEach(o => scene.add(o)); if (P.plants.props.length) culled.push(...makeProps(W, P, M, scene)); const plants = makePlantLayer(P, M, scene, W.assets, Q), grass = makeGrass(W, P, M, scene, Q), things = makeVillage(W, M, scene, Q), life = makeLife(W, P), figures = makeFigures(W, M, scene, Q), jobs = makeHouses(W, M);
   // ---- shadows: nothing that casts one moves, so the maps are drawn again only when the walker has gone some way or something new stands there
   const v = new T.Vector3(), right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), SUN).normalize(), top = new T.Vector3().crossVectors(SUN, right), at = new T.Vector3(1e9, 0, 0), snap = (p, g, out) => { const a = Math.round(p.dot(right) / g) * g, b = Math.round(p.dot(top) / g) * g; return out.copy(right).multiplyScalar(a).addScaledVector(top, b).addScaledVector(SUN, p.dot(SUN)); }; let seen = -1, built = -1; const count = { near: 0, far: 0 };
   function nearShadow(p) { if (!sun.castShadow || (at.distanceTo(p) < 9 && seen === plants.version + (things?.version || 0) && built === jobs.length)) return; if (at.distanceTo(p) >= 9) { at.copy(p); snap(p, 2 * BOX / Q.shadow, sun.target.position); sun.position.copy(sun.target.position).addScaledVector(SUN, 220); sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); } seen = plants.version + (things?.version || 0); built = jobs.length; sun.shadow.needsUpdate = true; count.near++; }
@@ -42,4 +42,23 @@ export function buildStudy(W, D, M) {
     for (const p of D.figures) all.lathe(p, [[.001, 0], [.13, .01], [.12, .45], [.17, .85], [.16, 1.05], [.22, 1.36], [.2, 1.42], [.07, 1.47], [.07, 1.5], [.1, 1.54], [.11, 1.61], [.07, 1.68], [.001, 1.7]], 14, GREY); const m = new T.Mesh(all.build(), M.solid); m.castShadow = m.receiveShadow = true; m.name = 'study: likeness'; scene.add(m); }
   const [a, b, c, d] = D.F.walk; frame((a + c) / 2, (b + d) / 2, c - a, d - b, .3); const add = (G, m, n) => { const q = new T.Mesh(G.build(), m); q.receiveShadow = true; q.name = n; scene.add(q); }; add(g, M.solid, 'study ground'); add(l, M.paint, 'site size'); const at = new T.Vector3(1e9, 0, 0);
   return { scene, sun, dome, before() { }, update(cam, dt = 0) { const U = M.X.base; U.uFarOn.value = 0; U.uEye.value.copy(cam.position); U.uTime.value += dt; dome.position.copy(cam.position); if (at.distanceTo(cam.position) < 9) return; at.copy(cam.position); sun.target.position.copy(at); sun.position.copy(at).addScaledVector(SUN, 200); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true; } };
+}
+
+// Exact vetted original 802-prism geometry; physics and drawing consume same vertices.
+function addDurgaFence(mesh,M,scene){
+ const {positions,indices,parts,origin}=mesh, G=new Geo();
+ for(const {role,start,count} of parts){
+  const stone=role==='lateriteWall'||role==='corner'||role==='gatePost';
+  G.on(stone?'brick':'metal_sheet');
+  const colour=rgb(stone?0xb87654:0x394544);
+  for(let i=start;i<start+count;i+=3){
+   const v=j=>positions.slice(3*indices[j],3*indices[j]+3);
+   G.tri(v(i),v(i+1),v(i+2),colour);
+  }
+ }
+ const fence=new T.Mesh(G.build(),M.solid);
+ fence.position.set(origin[0],origin[2],-origin[1]);
+ fence.name='Durga grille and fixed-open gate (illustrative placement)';
+ fence.castShadow=fence.receiveShadow=true;
+ scene.add(fence);
 }

@@ -1,4 +1,5 @@
 // Walking and collision. The same polygons that are drawn are the ones that stop you.
+import { buildFence, addFenceSolids, fenceDistance } from './durga_grille.js';
 import { templePlans, addModel } from './temple_plan.js'; import { gopinathaPlan, addGopinatha } from './gopinatha.js'; import { housePlan } from './house_plan.js';
 import { makePlants } from './plants.js'; import { village, solids } from './village.js';
 const HASH = 8;
@@ -92,8 +93,9 @@ export function makePhysics(W, { extras = false } = {}) {
     const c = Math.cos(p.a), s = Math.sin(p.a), q = (u, v) => [p.x + c * u - s * v, p.y + s * u + c * v], poly = p.box ? [q(-p.box[0], -p.box[1]), q(p.box[0], -p.box[1]), q(p.box[0], p.box[1]), q(-p.box[0], p.box[1])] : Array.from({ length: 8 }, (_, i) => [p.x + Math.cos(i * .7854) * p.r, p.y + Math.sin(i * .7854) * p.r]);
     S.add(poly, p.h - 1, p.h + 1.6, { k: 'prop' });
   }
+  const durgaFence=buildFence(W); if(durgaFence){ plants.trees(37,-2); addFenceSolids(S,durgaFence); }
   const precinct = (x, y) => temples.find(t => Math.hypot(x - t.cx, y - t.cy) < t.zone) || null;
-  return { S, temples, gopinatha, parts, plants, free, precinct, ...makeMover(W, S, plants) };
+  return { S, temples, gopinatha, parts, plants, free, precinct, durgaFence, ...makeMover(W, S, plants) };
 }
 
 // one mover for the map and for the study area. F: walk [x0,y0,x1,y1], ground, waterDepth, bridgeModel
@@ -114,7 +116,7 @@ export function makeMover(F, S, plants = null) {
         let moved = false;
         for (const s of S.at(x, y)) {
           if (oh + STEP > s.y1 || oh + 1.7 < s.y0) continue;
-          const q = polyDist(s.poly, x, y, s.holes); if (q.d < RADIUS) { x += q.nx * (RADIUS - q.d + 1e-4); y += q.ny * (RADIUS - q.d + 1e-4); moved = true; hit = s.tag.k; }
+          const q = fenceDistance(s,x,y,oh,polyDist,STEP); if (q.d < RADIUS) { x += q.nx * (RADIUS - q.d + 1e-4); y += q.ny * (RADIUS - q.d + 1e-4); moved = true; hit = s.tag.k; }
         }
         plants?.near(x, y, 1.5, t => { if (!t.r || oh > t.h + 3) return; const ex = x - t.x, ey = y - t.y, d = Math.hypot(ex, ey), m = t.r * t.s + RADIUS; if (d < m) { x += ex / (d || 1) * (m - d); y += ey / (d || 1) * (m - d); moved = true; hit = t.kind === 'rock' ? 'rock' : 'tree'; } });
         if (!moved) break;
@@ -122,7 +124,7 @@ export function makeMover(F, S, plants = null) {
       const bad = (px, py) => {
         if (px < X0 || px > X1 || py < Y0 || py > Y1) return 'edge';
         const h = surface(px, py, oh), k = kind;
-        for (const s of S.at(px, py)) if (oh + STEP <= s.y1 && oh + 1.7 >= s.y0 && polyDist(s.poly, px, py, s.holes).d < RADIUS - .02) return s.tag.k;
+        for (const s of S.at(px, py)) if (oh + STEP <= s.y1 && oh + 1.7 >= s.y0 && fenceDistance(s,px,py,oh,polyDist,STEP).d < RADIUS - .02) return s.tag.k;
         if (k === 'ground') { const w = F.waterDepth(px, py); if (w > MAXDEPTH && w > F.waterDepth(ox, oy)) return 'water'; }
         const run = Math.hypot(px - ox, py - oy); if (k !== 'floor' && h - oh > Math.max(run * MAXSLOPE, .02) + (k === 'deck' ? .3 : 0)) return 'steep';
         if (oh - h > 1.2) return 'drop';
@@ -135,7 +137,7 @@ export function makeMover(F, S, plants = null) {
     return hit;
   }
   // nearest place to stand: out of walls and deep water, on the deck where there is one
-  const stands = (x, y, h) => !S.at(x, y).some(s => h + STEP <= s.y1 && h + 1.7 >= s.y0 && polyDist(s.poly, x, y, s.holes).d < RADIUS + .02) && !(h <= F.ground(x, y) + .2 && F.waterDepth(x, y) > MAXDEPTH) && x > X0 + 1 && x < X1 - 1 && y > Y0 + 1 && y < Y1 - 1;
+  const stands = (x, y, h) => !S.at(x, y).some(s => h + STEP <= s.y1 && h + 1.7 >= s.y0 && fenceDistance(s,x,y,h,polyDist,STEP).d < RADIUS + .02) && !(h <= F.ground(x, y) + .2 && F.waterDepth(x, y) > MAXDEPTH) && x > X0 + 1 && x < X1 - 1 && y > Y0 + 1 && y < Y1 - 1;
   function clearSpot(x, y) { for (let r = 0; r < 60; r += .7) for (let k = 0; k < (r ? 20 : 1); k++) { const X = x + Math.cos(k * .31416) * r, Y = y + Math.sin(k * .31416) * r, h = surface(X, Y, 1e3); if (stands(X, Y, h)) return [X, Y, h]; } return [x, y, surface(x, y, 1e3)]; }
   return { surface, move, stands, clearSpot, on: () => kind };
 }
