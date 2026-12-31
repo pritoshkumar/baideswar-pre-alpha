@@ -1,6 +1,7 @@
 // World data and the height field. No DOM, no WebGL: the tests load this same file.
 // Data frame: x east, y north, metres. Scene frame: X = x, Y = up, Z = -y.
 import { layRoads } from './roads.js';
+import { applyBandhaProfile, inBandhaProfile, BANDHA_PROFILE } from './bandha_profile.js';
 export function parseWorld(world, buildings, bufs, derived = {}) {
   const g = world.grid, n = g.nx * g.ny;
   const height = new Uint16Array(bufs.height), water = new Uint16Array(bufs.water);
@@ -15,6 +16,8 @@ export function parseWorld(world, buildings, bufs, derived = {}) {
   W.ponds = derived.ponds || { drawn: [], seen: [], seen_bits: [] };   // small standing water of the same dated scenes, laid over the world files (pipeline/small_ponds.py)
   W.basins = derived.basins || { basins: [], drawn: [], seen_bits: [] };   // official pond outlines and the water inside them (pipeline/nwic_ponds.py)
   { const q = v => Math.round((v - g.h0) / g.scale), wet = world.coverClasses.indexOf('water'); for (const p of [...W.ponds.drawn, ...W.basins.drawn]) p.cells.forEach((k, i) => { water[k] = q(p.level); height[k] = q(p.level - (p.deep[i] ? .9 : .35)); cover[k] = wet; }); for (const [k, b] of [...W.ponds.seen_bits, ...W.basins.seen_bits]) seen[k] |= b; }
+  applyBandhaProfile(world, height, water, cover, flags);
+  W.bandhaProfile = BANDHA_PROFILE; W.inBandhaProfile = (x,y)=>inBandhaProfile(x,y,world.bandha.stretches);
   W.ways = layRoads(W.roads, derived.corridors);   // paved width and shoulder of every road, left and right (pipeline/road_corridors.py); W.roads keeps the lines and the older widths
   W.village = derived.village || null; W.life = derived.life || null; // yards, roadside and people, all modelled: src/village.js
   W.fronts = derived.fronts || null;   // which side of each house looks at a road (pipeline/house_fronts.py); without it the front is the side given in buildings.json
@@ -59,6 +62,10 @@ export function parseWorld(world, buildings, bufs, derived = {}) {
     let m = null; if (lane) { const q = lane.line[lane.line.length >> 1]; let b = 1e9; world.nodes.forEach((p, i) => { const d = Math.hypot(p[1] - q[0], p[2] - q[1]); if (d < b) { b = d; m = i; } }); }
     W.waypoints = [c[0], ...(k ? [{ name: 'Mahanadi: river bank below the village', p: k.path[k.path.length - 1], node: k.node, path: k.path, look: [k.path[k.path.length - 1][0] - 60, 700] }] : []), { name: 'Mahanadi: view from the bridge', p: v, look: [v[0] - 900, v[1] + 350] }, ...(m === null ? [] : [{ name: 'Lane on the possible line of the bandha', p: at(m), look: [at(m)[0] + 300, at(m)[1] - 40] }]), ...c.slice(1)];
   }
+  W.waypoints.push(
+    {name:'Illustrative bandha profile: western stretch of east lane',p:[1169.77,-17.56],node:'ov:605f3dd1-f12e-4bd2-b99b-b3e814eeafcb#21',look:[1280,-14.5]},
+    {name:'Illustrative bandha profile: east lane beyond hill',p:[1841.5,-171.04],node:'ov:f02b5c20-0770-4835-844e-92de67457920#12',look:[1938.3,-218.8]}
+  );
   return W;
 }
 
