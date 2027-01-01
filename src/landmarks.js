@@ -7,7 +7,8 @@ export const SHRINES = { // by number of the source outline; heights and doors f
   '7MG7994V+XJC2': { gers: 'd010729e-e5c5-47de-81a6-1b303c42e371', part: 'larger shrine', height: 6.33, wall: 2.75, door: 2.12, tiers: 4, crown: 1 },
   '7MG7994V+XJ7X': { gers: '2fbb042c-73ed-41a2-a578-e0b363ba7bf7', part: 'smaller shrine', height: 5.36, wall: 2.5, door: 1.9, tiers: 3, crown: .9 } };
 export const shrineOf = b => SHRINES[b[0]] || null;
-export const NOTES = { // houses the map says a word about; they are drawn as ordinary houses
+export const NOTES = { // roofs the map says a word about; use may be unknown
+  '7MG7994V+R9PX': 'Mapped roof near the user-marked western Ramnath approach. Its use is unknown; no gate position or identity is established. The roof and its collision footprint remain unchanged. Two invented household props (haystack and clothesline) are omitted; no mapped structures or plants are removed.',
   '7MG7994V+XM2M': 'Beside the two roofs taken for Ramnath Temple; what it is stays open.',
   '7MG7994M+V8PQ': 'May be a shrine of Gopinatha Temple, but nothing confirms it: the published coordinate, which falls on this roof, is given for the village centre, to one second of arc. The model beside it is an approximate vicinity. The perimeter wall, its entrance and the smaller shrines are reported; their lines and number are in no source, so none is drawn.' };
 const ISLAND = 'May belong to Singhanath Temple: the second published point falls among these four roofs, and three of them stand in a row from west to east like the measured temple (16.10 x 6.95 m, entrance east). Which roof is which is not known. Two outlines carry separate modeled historical tower and hall exterior studies, not identified parts of the actual temple; the other two remain ordinary houses. Their connection and access are not established.';
